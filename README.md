@@ -146,12 +146,13 @@ Znane ograniczenia: Zbiór jest silnie niezbalansowany, z dużą nadreprezentacj
 
 Wyniki na validation:
 
-| Podejście | Zadanie | Metryka główna | Metryki pomocnicze | Czas i sprzęt | Uwagi |
-|---|---|---|---|---|---|
-| Trivial baseline | 2 | | | | |
-| Baseline | 2 | | | | |
-| Podejście pretrained | 3 | | | | |
-| Rozszerzenie | 4 | | | | |
+| Podejście                      | Zadanie | Metryka główna | Metryki pomocnicze                                              | Czas i sprzęt | Uwagi                                                                                                                                                             |
+|--------------------------------|---------|----------------|-----------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Trivial (most_frequent)        | 2       | 0.186275       | 0.25 (Balanced acc.), 0.59375 (Accuracy), 0.5 (AUROC)           | <1s           | Zawsze przewiduje klasę normal. Accuracy 0,594 zawyżone przez dominującą klasę, F1-macro 0,186                                                                    |
+| Trivial (stratified)           | 2       | 0.251553       | 0.251105 (Balanced acc.), 0.477679 (Accuracy), 0.507222 (AUROC) | <1s           |                                                                                                                                                                   |
+| Baseline (RGB/HSV + GLCM + RF) | 2       | 0.392931       | 0.38522 (Balanced acc.), 0.629464 (Accuracy), 0.750317 (AUROC)  | 0.72          |   72 cechy ręczne, bez strojenia, class_weight="balanced", seed 42. Najlepiej rozpoznaje normal (F1 0,75) i zaćmę (0,56). Jaskra F1 = 0, retinopatia recall 0,17. |
+| Podejście pretrained           | 3       |                |                                                                 |               |                                                                                                                                                                   |
+| Rozszerzenie                   | 4       |                |                                                                 |               |                                                                                                                                                                   |
 
 Wynik na final test, wyłącznie dla finalnego systemu i dopiero po utworzeniu tagu `final-freeze`:
 
