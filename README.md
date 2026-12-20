@@ -145,20 +145,42 @@ Znane ograniczenia: Zbiór jest silnie niezbalansowany, z dużą nadreprezentacj
 ## Wyniki (Zadania 2 do 5)
 
 Wyniki na validation:
-
-| Podejście                      | Zadanie | Metryka główna | Metryki pomocnicze                                              | Czas i sprzęt | Uwagi                                                                                                                                                             |
-|--------------------------------|---------|----------------|-----------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Trivial (most_frequent)        | 2       | 0.186275       | 0.25 (Balanced acc.), 0.59375 (Accuracy), 0.5 (AUROC)           | <1s           | Zawsze przewiduje klasę normal. Accuracy 0,594 zawyżone przez dominującą klasę, F1-macro 0,186                                                                    |
-| Trivial (stratified)           | 2       | 0.251553       | 0.251105 (Balanced acc.), 0.477679 (Accuracy), 0.507222 (AUROC) | <1s           |                                                                                                                                                                   |
-| Baseline (RGB/HSV + GLCM + RF) | 2       | 0.392931       | 0.38522 (Balanced acc.), 0.629464 (Accuracy), 0.750317 (AUROC)  | 0.72          |   72 cechy ręczne, bez strojenia, class_weight="balanced", seed 42. Najlepiej rozpoznaje normal (F1 0,75) i zaćmę (0,56). Jaskra F1 = 0, retinopatia recall 0,17. |
-| Podejście pretrained           | 3       |                |                                                                 |               |                                                                                                                                                                   |
-| Rozszerzenie                   | 4       |                |                                                                 |               |                                                                                                                                                                   |
-
+ 
+| Podejście                      | Zadanie | Metryka główna | Metryki pomocnicze                                              | Czas i sprzęt                                                   | Uwagi                                                                                                                                                             |
+|--------------------------------|---------|----------------|-----------------------------------------------------------------|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Trivial (most_frequent)        | 2       | 0.186275       | 0.25 (Balanced acc.), 0.59375 (Accuracy), 0.5 (AUROC)           | <1s                                                             | Zawsze przewiduje klasę normal. Accuracy 0,594 zawyżone przez dominującą klasę, F1-macro 0,186                                                                    |
+| Trivial (stratified)           | 2       | 0.251553       | 0.251105 (Balanced acc.), 0.477679 (Accuracy), 0.507222 (AUROC) | <1s                                                             |                                                                                                                                                                   |
+| Baseline (RGB/HSV + GLCM + RF) | 2       | 0.392931       | 0.38522 (Balanced acc.), 0.629464 (Accuracy), 0.750317 (AUROC)  | 0.72 s                                                          |   72 cechy ręczne, bez strojenia, class_weight="balanced", seed 42. Najlepiej rozpoznaje normal (F1 0,75) i zaćmę (0,56). Jaskra F1 = 0, retinopatia recall 0,17. |
+| ConvNeXt-Tiny zamrożony + regresja logistyczna | 3 | 0.634 (95% CI 0.578 - 0.681) | 0.708 (Balanced acc.), 0.638 (Accuracy), 0.850 (AUROC) | cechy 212 s, LR z siatką C 6,5 s; Ryzen 7 5700X, 16 GB RAM, CPU | Główny model Zadania 3, C = 0,01 (CV po pacjentach na train). Δ F1-macro względem baseline: +0.242 (95% CI +0.171 do +0.309). F1 per klasa: cataract 0,80, diabetes 0,58, glaucoma 0,49, normal 0,67. Wzrost na klasach chorych kosztem klasy normal (F1 0,75 → 0,67). |
+| ConvNeXt-Tiny zamrożony + Random Forest (kontrola) | 3 | 0.459 (95% CI 0.422 - 0.492) | 0.474 (Balanced acc.), 0.662 (Accuracy), 0.831 (AUROC) | RF 1,9 s (cechy z cache); CPU                                   | Te same parametry RF co w baseline. Δ F1-macro względem baseline: +0.066 (95% CI +0.013 do +0.120). F1 per klasa: cataract 0,83, diabetes 0,24, glaucoma 0,00, normal 0,77. Najwyższa accuracy, ale jaskry nie rozpoznaje. |
+| Rozszerzenie                   | 4       |                |                                                                 |                                                                 |                                                                                                                                                                   |
+ 
 Wynik na final test, wyłącznie dla finalnego systemu i dopiero po utworzeniu tagu `final-freeze`:
-
+ 
 | System | Metryka główna | Metryki pomocnicze |
 |---|---|---|
 | [nazwa z `final_system.md`] | | |
+ 
+### Model pretrained (Zadanie 3)
+ 
+Model: `convnext_tiny.fb_in1k` (biblioteka timm; oryginał ConvNeXt, Liu i in., CVPR 2022, arXiv 2201.03545). Źródła: model card https://huggingface.co/timm/convnext_tiny.fb_in1k oraz publikacja.
+ 
+* **Cel pretrainingu:** nadzorowana klasyfikacja obrazów (ImageNet-1k). Szczegółów receptury treningu (funkcja straty, augmentacje, liczba epok) model card nie podaje.
+* **Dane pretrainingowe:** ImageNet-1k, czyli zdjęcia obiektów i scen naturalnych (1000 klas), bez obrazów medycznych. Model card nie podaje liczby obrazów.
+* **Architektura:** ConvNeXt-Tiny, sieć czysto konwolucyjna, 28,6 M parametrów wg model card (użyty enkoder bez warstwy klasyfikującej ImageNet ma 27,8 M), 4,5 GMACs, cztery etapy, ostatnia mapa cech 768×7×7 dla wejścia 224×224.
+* **Reprezentacja:** wektor 768 cech z `timm.create_model(..., num_classes=0)` (model bez warstwy klasyfikującej ImageNet). Model card nie opisuje rodzaju poolingu. Na podstawie `print(model.head)`: głowa wykonuje globalne uśrednianie (average pooling) mapy 768×7×7, potem LayerNorm po kanałach, a warstwa `fc` jest zastąpiona identycznością. Wektor cech to więc uśredniona po przestrzeni i znormalizowana reprezentacja o 768 wymiarach.
+* **Zamrożone i trenowane:** cały enkoder (27,8 M parametrów) jest zamrożony (`requires_grad=False`, tryb eval). Trenowany jest tylko klasyfikator na train: regresja logistyczna (3076 parametrów, C dobrane walidacją krzyżową po pacjentach w obrębie train) oraz kontrolnie ten sam Random Forest co w baseline.
+* **Licencja wag:** Apache-2.0 (model card). Warunki użycia samego zbioru ImageNet są osobne i model card ich nie opisuje.
+* **Limit wejścia:** brak twardego limitu (sieć konwolucyjna). Model card podaje rozmiar treningowy 224×224 i testowy 288×288. Używam 224×224 (resize bez przycinania, jak w baseline).
+* **Znane ograniczenie:** niedopasowanie domeny (zdjęcia naturalne vs dno oka) oraz brak dostrojenia enkodera.
+ 
+**Uczciwość porównania z baseline:** ten sam podział, te same 672 zdjęcia validation (392 pacjentów), ta sama metryka główna (F1-macro) i te same próbki bootstrap po pacjentach. Jedyny dobierany hiperparametr (C) wybrano walidacją krzyżową po pacjentach na train, nigdy na validation. Baseline nie był strojony, dlatego dodano kontrolę (Random Forest na cechach ConvNeXt). Różnice: baseline liczy statystyki na pikselach siatkówki (maska tła), a ConvNeXt dostaje cały obraz.
+ 
+**Różnica względem baseline (sparowany bootstrap po pacjentach):** ΔF1-macro dla regresji logistycznej = +0,242 (95% CI +0,171 do +0,309), więc przedział wyklucza 0. Dla Random Forest na cechach ConvNeXt ΔF1-macro = +0,066 (95% CI +0,013 do +0,120), czyli poprawa jest istotna, ale niewielka. F1-macro: baseline 0,393 (0,344–0,438), LR 0,634 (0,578–0,681), RF na cechach ConvNeXt 0,459 (0,422–0,492).
+ 
+**Gdzie pretrained pomaga, a gdzie nie:** Na 672 zdjęciach oba podejścia trafiają w 277 przypadkach, tylko pretrained w 152, tylko baseline w 146, a oba się mylą w 97. Pretrained pomaga niemal wyłącznie na klasach chorych: wygrywa z baseline na 141 zdjęciach chorych (zaćma 21, retinopatia 102, jaskra 18), a baseline wygrywa prawie wyłącznie na klasie normal (141 z 146 przypadków). Recall chorych klas wyraźnie rośnie (balanced accuracy 0,71 wobec 0,39), ale kosztem zdrowych oczu: 31% zdjęć normal jest mylonych z retinopatią i 7% z jaskrą, a precision jaskry to tylko 0,38. Wynika to częściowo z `class_weight="balanced"`, które przesuwa decyzje w stronę klas rzadkich. Retinopatia nadal jest trudna: 64 z 201 zdjęć jest błędnie klasyfikowanych przez oba podejścia. Kontrola z Random Forest pokazuje, że sama zmiana reprezentacji (przy tym samym klasyfikatorze) daje poprawę F1-macro z 0,393 do 0,459, ale tylko dzięki zaćmie i klasie normal: jaskry i retinopatii las nie rozpoznaje (F1 0,00 i 0,24), mimo że jego AUROC (0,831) jest wyraźnie wyższy niż baseline (0,750). Cechy ConvNeXt niosą więc informację o rzadkich klasach, ale regresja logistyczna wykorzystuje ją znacznie lepiej niż las. Duża część zysku regresji logistycznej wynika więc z klasyfikatora liniowego na standaryzowanych cechach, a nie wyłącznie z reprezentacji. Przykłady: 2220_right (zaćma), 4460_right (retinopatia) i 1392_right (jaskra) baseline uznał za normal, a ConvNeXt trafił z pewnością co najmniej 0,99. W drugą stronę 3037_right (normal → zaćma, pewność 0,98) i 4048_right (retinopatia → normal, 0,77).
+ 
+**Koszt:** wyliczenie cech ConvNeXt na CPU: 212 s (52,5 ms na zdjęcie), jednorazowo dla train i validation. Trening klasyfikatora: LR z siatką C 6,5 s, RF 1,9 s. Użyty enkoder ma 27,8 M parametrów (plik wag z model card: ok. 114 MB) i jest zamrożony. Macierz cech zajmuje 12,4 MB, a proces w szczycie ok. 750 MB RAM. Sprzęt: AMD Ryzen 7 5700X (16 wątków), 16 GB RAM, bez GPU.
 
 ## Finalny system (Zadanie 5)
 
@@ -167,8 +189,19 @@ Pełny zapis jest w `final_system.md`. [Krótkie uzasadnienie wyboru na podstawi
 ## Reprodukcja
 
 [Wersja Pythona, instalacja środowiska, pobranie danych, kolejność uruchamiania notebooków albo skryptów, sprzęt, przybliżony czas.]
+* Python 3.10, środowisko wirtualne (`venv`). Instalacja: `pip install -r requirements.txt`.
+* Dane: pobierane przy uruchomieniu przez `kagglehub` (Kaggle API), dane nie są w repozytorium. Wymagane konto Kaggle i token.
+* Seed: 42 (podział, Random Forest, bootstrap, walidacja krzyżowa).
+* Sprzęt: AMD Ryzen 7 5700X (8 rdzeni), 16 GB RAM, bez GPU. Przybliżony czas: cechy ConvNeXt ok. 212 s, trening klasyfikatorów kilka sekund.
+* Cechy są zapisywane w `cache/` (poza repozytorium), więc kolejne uruchomienia są szybkie.
 
 ## Ograniczenia
+* Etykiety wynikają z mapowania słów kluczowych diagnozy na dane oko, więc mogą zawierać błędy. Zbiór jest zawężony do 4 klas, a zdjęcia z innymi chorobami i wieloma diagnozami zostały odrzucone, więc model nie nadaje się do użycia klinicznego.
+* Klasy jaskry i zaćmy są małe (w validation 27 i 45 zdjęć, 17 i 30 pacjentów), więc wyniki tych klas są mało stabilne. Różnice rzędu kilku punktów F1 nie są potwierdzone.
+* Zdjęcia pochodzą z różnych kamer i mają różne rozdzielczości, więc model może uczyć się cech aparatu zamiast choroby. Zbiór pochodzi z jednej populacji.
+* Nie sprawdzano zdjęć bardzo podobnych (tylko identyczne, po MD5), więc ryzyko wycieku przez prawie-duplikaty jest resztkowe.
+* Zadanie 3 używa zamrożonego enkodera bez dostrojenia, więc wynik jest dolną oceną podejścia pretrained. Obrazy skalowane do 224×224 tracą drobne szczegóły.
+* Wyniki z jednego podziału i jednego ziarna, bez powtórzeń. Final test nie był użyty.
 
 [Ograniczenia danych, protokołu i wyników. Czego wynik nie dowodzi.]
 

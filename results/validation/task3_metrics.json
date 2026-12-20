@@ -1,0 +1,95 @@
+{
+  "seed": 42,
+  "model": "convnext_tiny.fb_in1k",
+  "lr_best_C": 0.01,
+  "lr_cv_f1_macro_train": 0.5904583064910296,
+  "metrics": {
+    "baseline_rf_handcrafted": {
+      "f1_macro": 0.39293056723670683,
+      "balanced_accuracy": 0.3852198905223257,
+      "accuracy": 0.6294642857142857,
+      "auroc_macro_ovr": 0.7503168511147567,
+      "f1_per_class": {
+        "cataract": 0.556,
+        "diabetes": 0.268,
+        "glaucoma": 0.0,
+        "normal": 0.748
+      },
+      "f1_macro_ci95": [
+        0.3435229242546312,
+        0.43800233004213673
+      ]
+    },
+    "lr_convnext_frozen": {
+      "f1_macro": 0.6344736873444217,
+      "balanced_accuracy": 0.7077463559396002,
+      "accuracy": 0.6383928571428571,
+      "auroc_macro_ovr": 0.849853025941472,
+      "f1_per_class": {
+        "cataract": 0.804,
+        "diabetes": 0.579,
+        "glaucoma": 0.486,
+        "normal": 0.669
+      },
+      "f1_macro_ci95": [
+        0.5780206969498516,
+        0.6807906792249004
+      ],
+      "delta_f1_vs_baseline": {
+        "point": 0.24154312010771484,
+        "ci95": [
+          0.1707893908320701,
+          0.3087304350549038
+        ]
+      }
+    },
+    "rf_convnext_frozen": {
+      "f1_macro": 0.4589290720493412,
+      "balanced_accuracy": 0.4741648898365316,
+      "accuracy": 0.6622023809523809,
+      "auroc_macro_ovr": 0.8307433251902802,
+      "f1_per_class": {
+        "cataract": 0.828,
+        "diabetes": 0.236,
+        "glaucoma": 0.0,
+        "normal": 0.772
+      },
+      "f1_macro_ci95": [
+        0.4215615884273527,
+        0.49167580036514874
+      ],
+      "delta_f1_vs_baseline": {
+        "point": 0.06599850481263436,
+        "ci95": [
+          0.013051988966001111,
+          0.11996561500367596
+        ]
+      }
+    }
+  },
+  "cost": {
+    "model": "convnext_tiny.fb_in1k",
+    "encoder_params_M": 27.82,
+    "encoder_trainable_params": 0,
+    "classifier_trainable_params_LR": 3076,
+    "feature_extraction_time_s": 211.8,
+    "ms_per_image": 52.5,
+    "lr_gridsearch_time_s": 6.5,
+    "rf_fit_time_s": 1.9,
+    "feature_matrix_MB": 12.4,
+    "peak_gpu_memory_MB": null,
+    "process_rss_MB": 750.0,
+    "baseline_task2": {}
+  },
+  "hardware": {
+    "device": "cpu",
+    "gpu": "brak (CPU)",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+    "cpu_count": 16,
+    "python": "3.10.11",
+    "torch": "2.14.1+cpu",
+    "timm": "1.0.32",
+    "scikit-learn": "1.7.2"
+  }
+}
